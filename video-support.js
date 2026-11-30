@@ -458,11 +458,13 @@ window.seseExportQualityMp4 = async ({ openingFile, list, renderPage, say, done,
   nav.innerHTML = `
     <button type="button" aria-label="Página anterior" title="Página anterior">←</button>
     <select aria-label="Escolher página" title="Escolher página"></select>
-    <button type="button" aria-label="Próxima página" title="Próxima página">→</button>`;
+    <button type="button" aria-label="Próxima página" title="Próxima página">→</button>
+    <button type="button" class="delete-current" aria-label="Excluir página atual">Excluir página</button>`;
   const styles = document.createElement('style');
   styles.textContent = `
     #editorPageNav{display:flex;align-items:center;justify-content:center;gap:8px;flex:none;min-width:0;margin:0 0 8px}
     #editorPageNav button{flex:0 0 44px;height:40px;padding:0;border-radius:8px;background:#145ee4;color:white;font-size:22px}
+    #editorPageNav .delete-current{flex:0 0 auto;background:#af2029;font-size:14px;padding:0 12px}
     #editorPageNav button:disabled{opacity:.4;cursor:default}
     #editorPageNav select{width:24rem;min-width:0;max-width:100%;height:40px;margin:0;padding:0 8px;font:inherit}
     body.tv-mode #editorPageNav{display:none}
@@ -471,7 +473,7 @@ window.seseExportQualityMp4 = async ({ openingFile, list, renderPage, say, done,
   document.head.append(styles);
   stage.before(nav);
 
-  const [previous, next] = nav.querySelectorAll('button');
+  const [previous, next, remove] = nav.querySelectorAll('button');
   const select = nav.querySelector('select');
   function refresh() {
     pages.forEach((page, index) => {
@@ -485,9 +487,16 @@ window.seseExportQualityMp4 = async ({ openingFile, list, renderPage, say, done,
     });
     select.length = pages.length;
     select.selectedIndex = currentPage;
+    remove.disabled = pages.length <= 1;
     previous.disabled = currentPage <= 0;
     next.disabled = currentPage >= pages.length - 1;
   }
+  remove.addEventListener('click', () => {
+    const page = pages[currentPage];
+    if (pages.length > 1 && window.confirm('Excluir a página ' + (currentPage + 1) + ' · ' + (page.title || 'Sem título') + '?')) {
+      document.getElementById('deletePageBtn').click();
+    }
+  });
   previous.addEventListener('click', () => goToPresentationPage(currentPage - 1));
   next.addEventListener('click', () => goToPresentationPage(currentPage + 1));
   select.addEventListener('change', () => goToPresentationPage(select.selectedIndex));
