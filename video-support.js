@@ -463,13 +463,23 @@ window.seseExportQualityMp4 = async ({ openingFile, list, renderPage, say, done,
     <button type="button" class="delete-current" aria-label="Excluir página atual">Excluir página</button>`;
   const styles = document.createElement('style');
   styles.textContent = `
-    #editorPageNav{display:flex;align-items:center;justify-content:center;gap:8px;flex:none;min-width:0;margin:0 0 8px}
-    #editorPageNav button{flex:0 0 44px;height:40px;padding:0;border-radius:8px;background:#145ee4;color:white;font-size:22px}
-    #editorPageNav .delete-current{flex:0 0 auto;background:#af2029;font-size:14px;padding:0 12px}
-    #editorPageNav .tv-export{background:#000;color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:0 0 auto;padding:0 12px;font-size:14px}
-    @media(max-width:1100px){#editorPageNav{flex-wrap:wrap}#editorPageNav select{max-width:calc(100% - 104px)}}
+    #editorPageNav{
+      display:grid;grid-template-columns:repeat(16,minmax(0,1fr));align-items:stretch;
+      container-type:inline-size;width:100%;box-sizing:border-box;gap:8px;flex:none;margin:0 0 8px;
+    }
+    #editorPageNav button,#editorPageNav select{width:100%;min-width:0;box-sizing:border-box;min-height:40px;margin:0}
+    #editorPageNav button{padding:0;border-radius:8px;background:#145ee4;color:white;font-size:22px}
+    #editorPageNav .tv-export{grid-column:span 4;display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 8px;background:#000;color:#fff;font-size:14px}
+    #editorPageNav .delete-current{grid-column:span 3;padding:4px 8px;background:#af2029;font-size:14px}
+    #editorPageNav select{grid-column:span 7;padding:0 8px;font:inherit}
     #editorPageNav button:disabled{opacity:.4;cursor:default}
-    #editorPageNav select{width:24rem;min-width:0;max-width:100%;height:40px;margin:0;padding:0 8px;font:inherit}
+    @container (max-width:760px){
+      #editorPageNav .tv-export{grid-column:1 / 11;grid-row:1}
+      #editorPageNav .delete-current{grid-column:11 / -1;grid-row:1}
+      #editorPageNav .nav-previous{grid-column:1 / 3;grid-row:2}
+      #editorPageNav select{grid-column:3 / 15;grid-row:2}
+      #editorPageNav .nav-next{grid-column:15 / -1;grid-row:2}
+    }
     body.tv-mode #editorPageNav{display:none}
     @media print{#editorPageNav{display:none}}
   `;
