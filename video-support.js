@@ -445,3 +445,52 @@ window.seseExportQualityMp4 = async ({ openingFile, list, renderPage, say, done,
     status.textContent = 'Slide movido para a posição ' + (destination + 1) + '.';
   });
 })();
+
+/* Navegação direta na área de edição. */
+(() => {
+  const stage = document.querySelector('.workspace .stage-row');
+  const list = document.getElementById('pagesList');
+  if (!stage || !list || document.getElementById('editorPageNav')) return;
+
+  const nav = document.createElement('nav');
+  nav.id = 'editorPageNav';
+  nav.setAttribute('aria-label', 'Navegação das páginas do editor');
+  nav.innerHTML = `
+    <button type="button" aria-label="Página anterior" title="Página anterior">←</button>
+    <select aria-label="Escolher página" title="Escolher página"></select>
+    <button type="button" aria-label="Próxima página" title="Próxima página">→</button>`;
+  const styles = document.createElement('style');
+  styles.textContent = `
+    #editorPageNav{display:flex;align-items:center;justify-content:center;gap:8px;flex:none;min-width:0;margin:0 0 8px}
+    #editorPageNav button{flex:0 0 44px;height:40px;padding:0;border-radius:8px;background:#145ee4;color:white;font-size:22px}
+    #editorPageNav button:disabled{opacity:.4;cursor:default}
+    #editorPageNav select{width:24rem;min-width:0;max-width:100%;height:40px;margin:0;padding:0 8px;font:inherit}
+    body.tv-mode #editorPageNav{display:none}
+    @media print{#editorPageNav{display:none}}
+  `;
+  document.head.append(styles);
+  stage.before(nav);
+
+  const [previous, next] = nav.querySelectorAll('button');
+  const select = nav.querySelector('select');
+  function refresh() {
+    pages.forEach((page, index) => {
+      const label = 'Página ' + (index + 1) + ' de ' + pages.length + ' · ' + (page.title || 'Sem título');
+      let option = select.options[index];
+      if (!option) {
+        option = new Option('', String(index));
+        select.add(option);
+      }
+      if (option.text !== label) option.text = label;
+    });
+    select.length = pages.length;
+    select.selectedIndex = currentPage;
+    previous.disabled = currentPage <= 0;
+    next.disabled = currentPage >= pages.length - 1;
+  }
+  previous.addEventListener('click', () => goToPresentationPage(currentPage - 1));
+  next.addEventListener('click', () => goToPresentationPage(currentPage + 1));
+  select.addEventListener('change', () => goToPresentationPage(select.selectedIndex));
+  new MutationObserver(refresh).observe(list, {childList:true});
+  refresh();
+})();
