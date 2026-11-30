@@ -460,25 +460,28 @@ window.seseExportQualityMp4 = async ({ openingFile, list, renderPage, say, done,
     <button type="button" class="nav-previous" aria-label="Página anterior" title="Página anterior">←</button>
     <select aria-label="Escolher página" title="Escolher página"></select>
     <button type="button" class="nav-next" aria-label="Próxima página" title="Próxima página">→</button>
+    <button type="button" class="new-page">+ Nova página</button>
     <button type="button" class="delete-current" aria-label="Excluir página atual">Excluir página</button>`;
   const styles = document.createElement('style');
   styles.textContent = `
     #editorPageNav{
-      display:grid;grid-template-columns:repeat(16,minmax(0,1fr));align-items:stretch;
+      display:grid;grid-template-columns:repeat(19,minmax(0,1fr));align-items:stretch;
       container-type:inline-size;width:100%;box-sizing:border-box;gap:8px;flex:none;margin:0 0 8px;
     }
     #editorPageNav button,#editorPageNav select{width:100%;min-width:0;box-sizing:border-box;min-height:40px;margin:0}
     #editorPageNav button{padding:0;border-radius:8px;background:#145ee4;color:white;font-size:22px}
     #editorPageNav .tv-export{grid-column:span 4;display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 8px;background:#000;color:#fff;font-size:14px}
+    #editorPageNav .new-page{grid-column:span 3;padding:4px 8px;background:#14743a;color:#fff;font-size:14px}
     #editorPageNav .delete-current{grid-column:span 3;padding:4px 8px;background:#af2029;font-size:14px}
     #editorPageNav select{grid-column:span 7;padding:0 8px;font:inherit}
     #editorPageNav button:disabled{opacity:.4;cursor:default}
-    @container (max-width:760px){
-      #editorPageNav .tv-export{grid-column:1 / 11;grid-row:1}
-      #editorPageNav .delete-current{grid-column:11 / -1;grid-row:1}
+    @container (max-width:850px){
+      #editorPageNav .tv-export{grid-column:1 / 9;grid-row:1}
+      #editorPageNav .new-page{grid-column:9 / 14;grid-row:1}
+      #editorPageNav .delete-current{grid-column:14 / -1;grid-row:1}
       #editorPageNav .nav-previous{grid-column:1 / 3;grid-row:2}
-      #editorPageNav select{grid-column:3 / 15;grid-row:2}
-      #editorPageNav .nav-next{grid-column:15 / -1;grid-row:2}
+      #editorPageNav select{grid-column:3 / 18;grid-row:2}
+      #editorPageNav .nav-next{grid-column:18 / -1;grid-row:2}
     }
     body.tv-mode #editorPageNav{display:none}
     @media print{#editorPageNav{display:none}}
@@ -488,6 +491,9 @@ window.seseExportQualityMp4 = async ({ openingFile, list, renderPage, say, done,
 
   nav.querySelector('.tv-export').addEventListener('click', () => {
     document.getElementById('tvUsbVideoBtn').click();
+  });
+  nav.querySelector('.new-page').addEventListener('click', () => {
+    document.getElementById('newPageBtn').click();
   });
   const previous = nav.querySelector('.nav-previous');
   const next = nav.querySelector('.nav-next');
