@@ -5,6 +5,7 @@
   var screen = document.getElementById('screen'), status = document.getElementById('status');
   var order = [], revision = null, cursor = 0, lastId = '', db, polling = false;
   var playing = false, timer, pollTimer, skipped = 0, failed = 0, openingDue = false;
+  var openingActive = false, waitingText = 'Carregando a apresentação…';
   var fonts = {}, manifestKey = 'comunicacao.tv.manifest.v1';
   var match = /[?&]tempo=(\d+)/.exec(location.search);
   var seconds = match ? Math.max(5, Math.min(600, Number(match[1]))) : 10;
@@ -65,11 +66,13 @@
     cursor = lastId && order.indexOf(lastId) >= 0 ? order.indexOf(lastId) + 1 : 0;
     previous.forEach(function (id) { if (ids.indexOf(id) < 0) storePage(id, null); });
     try { localStorage.setItem(manifestKey, JSON.stringify({order:ids, version:version})); } catch (e) {}
+    if (!ids.length) waitingText = 'Nenhuma página disponível. Aguardando o editor.';
+    if (openingActive) return;
     if (!ids.length) {
       clearTimeout(timer);
       clearScreen();
       playing = false;
-      message('Nenhuma página disponível. Aguardando o editor.');
+      message(waitingText);
     } else if (!playing) advance();
   }
   function poll() {
@@ -78,7 +81,10 @@
     clearTimeout(pollTimer);
     function done(error) {
       polling = false;
-      if (error && !order.length) message('Sem acesso ao projeto. Tentando conectar novamente…');
+      if (error && !order.length) {
+        waitingText = 'Sem acesso ao projeto. Tentando conectar novamente…';
+        if (!openingActive) message(waitingText);
+      }
       pollTimer = setTimeout(poll, error || !order.length ? 5000 : 30000);
     }
     read('updatedAt', function (error, version) {
@@ -142,6 +148,19 @@
     try { var attempt = video.play(); if(attempt && attempt.catch) attempt.catch(function(){finish(true);}); }
     catch (e) { finish(true); }
   }
+  function playOpening() {
+    openingActive = true;
+    playVideo('abertura-sese.mp4', '', 0, function () {
+      openingActive = false;
+      if (order.length) {
+        advance();
+      } else {
+        playing = false;
+        clearScreen();
+        message(waitingText);
+      }
+    });
+  }
   function loadFonts(page, done) {
     if (!window.FontFace || !document.fonts) return done();
     var waits = [], finished = false;
@@ -184,7 +203,7 @@
       cursor = 0;
       if (openingDue) {
         openingDue = false;
-        playVideo('abertura-sese.mp4', '', 0, function(){schedule(0);});
+        playOpening();
         return;
       }
     }
@@ -225,9 +244,9 @@
       var saved = JSON.parse(localStorage.getItem(manifestKey));
       if (saved && Array.isArray(saved.order)) {
         order = saved.order; revision = saved.version;
-        if (order.length) advance();
       }
     } catch (e) {}
+    playOpening();
     poll();
     window.addEventListener('online', poll);
     function keepScreenOn() {
