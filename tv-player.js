@@ -5,6 +5,9 @@
   var screen = document.getElementById('screen'), status = document.getElementById('status');
   var order = [], revision = null, cursor = 0, lastId = '', db, polling = false;
   var playing = false, timer, pollTimer, skipped = 0, failed = 0, openingDue = false;
+  var openingClips = ['seguranca/abertura-1.mp4', 'seguranca/abertura-2.mp4', 'seguranca/abertura-3.mp4',
+    'seguranca/abertura-4.mp4', 'seguranca/abertura-5.mp4'];
+  var retryOpening = document.getElementById('retryOpening');
   var openingActive = false, waitingText = 'Carregando a apresentação…';
   var fonts = {}, manifestKey = 'comunicacao.tv.manifest.v1';
   var match = /[?&]tempo=(\d+)/.exec(location.search);
@@ -124,42 +127,68 @@
       if (finished || screen.firstChild !== video) return;
       finished = true;
       clearTimeout(timer);
-      video.onended = video.onerror = null;
+      video.onended = video.onerror = video.onplaying = null;
       complete(error);
     }
     function watch() {
       if (finished || video !== screen.firstChild) return;
       stalled = video.currentTime === lastTime ? stalled + 1 : 0;
       lastTime = video.currentTime;
-      if (stalled >= 8) return finish(true);
+      if (openingActive && stalled === 4) message('Carregando o vídeo de segurança…');
+      if (stalled >= (openingActive ? 30 : 8)) return finish(true);
       if (video.ended || (duration > 0 && lastTime > duration + 2)) return finish(false);
       timer = setTimeout(watch, 1000);
     }
     video.muted = true;
     video.autoplay = true;
+    video.preload = 'auto';
+    video.playsInline = true;
     video.setAttribute('muted','');
     video.setAttribute('playsinline','');
     if (poster) video.poster = poster;
+    video.onplaying = function () { message(''); };
     video.onended = function () { finish(false); };
     video.onerror = function () { finish(true); };
     show(video);
     video.src = src;
     timer = setTimeout(watch, 1000);
-    try { var attempt = video.play(); if(attempt && attempt.catch) attempt.catch(function(){finish(true);}); }
+    try { var attempt = video.play(); if(attempt && attempt.catch) attempt.catch(function(error){finish(error || true);}); }
     catch (e) { finish(true); }
   }
   function playOpening() {
     openingActive = true;
-    playVideo('abertura-sese.mp4', '', 0, function () {
-      openingActive = false;
-      if (order.length) {
-        advance();
-      } else {
-        playing = false;
-        clearScreen();
-        message(waitingText);
-      }
-    });
+    var index = 0;
+    function playClip() {
+      clearTimeout(timer);
+      retryOpening.hidden = true;
+      retryOpening.onclick = null;
+      playVideo(openingClips[index], '', 0, function (error) {
+        if (error) {
+          var label = 'Vídeo de segurança ' + (index + 1) + ' de ' + openingClips.length;
+          retryOpening.hidden = false;
+          retryOpening.onclick = playClip;
+          retryOpening.focus();
+          if (error.name === 'NotAllowedError') {
+            message(label + '. Pressione OK para iniciar.');
+          } else {
+            message(label + '. Falha na reprodução. Tentando novamente…');
+            timer = setTimeout(playClip, 8000);
+          }
+          return;
+        }
+        index++;
+        if (index < openingClips.length) return playClip();
+        openingActive = false;
+        if (order.length) {
+          advance();
+        } else {
+          playing = false;
+          clearScreen();
+          message(waitingText);
+        }
+      });
+    }
+    playClip();
   }
   function loadFonts(page, done) {
     if (!window.FontFace || !document.fonts) return done();

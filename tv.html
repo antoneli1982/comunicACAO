@@ -11,14 +11,17 @@
     #screen canvas,#screen video{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:100%;height:auto;max-height:100%;object-fit:contain}
     #screen video{height:100%}
     @media (min-aspect-ratio:16/9){#screen canvas{height:100%;width:auto;max-width:100%}}
+    #retryOpening{position:absolute;left:50%;top:62%;transform:translateX(-50%);border:2px solid #fff;border-radius:6px;padding:12px 24px;background:#123a70;color:#fff;font:20px Arial,sans-serif}
+    #retryOpening[hidden]{display:none}
     #status{position:absolute;left:8%;right:8%;top:45%;text-align:center;color:#fff;font:22px/1.5 Arial,sans-serif}
   </style>
 </head>
 <body>
   <main id="screen" aria-label="Apresentação ao vivo"></main>
   <div id="status" role="status">Carregando a apresentação…</div>
+  <button id="retryOpening" type="button" hidden>Reproduzir vídeo de segurança</button>
   <noscript>Ative o JavaScript no navegador da televisão para exibir as páginas.</noscript>
   <script src="tv-render.js"></script>
-  <script src="tv-player.js"></script>
+  <script src="tv-player.js?abertura=5"></script>
 </body>
 </html>
