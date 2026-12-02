@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>comunicACAO | TV ao vivo</title>
+  <style>
+    @font-face{font-family:Montserrat;src:url(tv-montserrat.woff2) format('woff2');font-weight:100 900}
+    html,body,#screen{width:100%;height:100%;margin:0;background:#000;overflow:hidden}
+    #screen{position:relative}
+    #screen canvas,#screen video{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:100%;height:auto;max-height:100%;object-fit:contain}
+    #screen video{height:100%}
+    @media (min-aspect-ratio:16/9){#screen canvas{height:100%;width:auto;max-width:100%}}
+    #status{position:absolute;left:8%;right:8%;top:45%;text-align:center;color:#fff;font:22px/1.5 Arial,sans-serif}
+  </style>
+</head>
+<body>
+  <main id="screen" aria-label="Apresentação ao vivo"></main>
+  <div id="status" role="status">Carregando a apresentação…</div>
+  <noscript>Ative o JavaScript no navegador da televisão para exibir as páginas.</noscript>
+  <script src="tv-render.js"></script>
+  <script src="tv-player.js"></script>
+</body>
+</html>

@@ -488,6 +488,17 @@ window.seseExportQualityMp4 = async ({ openingFile, list, renderPage, say, done,
   `;
   document.head.append(styles);
   stage.before(nav);
+  if (location.protocol === 'https:' || location.protocol === 'http:') {
+    const live = document.createElement('a');
+    live.textContent = 'Abrir TV ao vivo';
+    live.href = 'tv.html';
+    live.target = '_blank';
+    live.rel = 'noopener';
+    live.className = 'tv-live-link';
+    live.title = 'Link fixo para a televisão. A apresentação acompanha o editor automaticamente.';
+    nav.append(live);
+    styles.textContent += '#editorPageNav .tv-live-link{grid-column:1/-1;display:block;text-align:center;padding:8px;background:#102f55;color:#fff;border-radius:8px;font:600 14px Arial,sans-serif;text-decoration:underline}';
+  }
 
   nav.querySelector('.tv-export').addEventListener('click', () => {
     document.getElementById('tvUsbVideoBtn').click();
