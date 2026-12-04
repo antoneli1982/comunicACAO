@@ -7,6 +7,16 @@
   var playing = false, timer, pollTimer, skipped = 0, failed = 0, openingDue = false;
   var openingClips = ['seguranca/abertura-1.mp4', 'seguranca/abertura-2.mp4', 'seguranca/abertura-3.mp4',
     'seguranca/abertura-4.mp4', 'seguranca/abertura-5.mp4'];
+  var media = document.createElement('video'), mediaRun = 0;
+  var enableSound = document.createElement('button');
+  enableSound.type = 'button';
+  enableSound.id = 'enableSound';
+  enableSound.textContent = 'Ativar som · pressione OK';
+  enableSound.hidden = true;
+  enableSound.style.cssText = 'position:absolute;z-index:10;right:24px;bottom:24px;padding:16px 24px;border:2px solid white;border-radius:8px;background:#123a70;color:white;font:20px Arial,sans-serif;cursor:pointer';
+  document.body.appendChild(enableSound);
+  var resumeSound = null;
+  enableSound.onclick = function () { if (resumeSound) resumeSound(); };
   var retryOpening = document.getElementById('retryOpening');
   var openingActive = false, waitingText = 'Carregando a apresentação…';
   var fonts = {}, manifestKey = 'comunicacao.tv.manifest.v1';
@@ -104,6 +114,9 @@
     });
   }
   function clearScreen() {
+    mediaRun++;
+    resumeSound = null;
+    enableSound.hidden = true;
     var old = screen.firstChild;
     if (!old) return;
     if (old.tagName === 'VIDEO') {
@@ -121,17 +134,19 @@
   }
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(advance, ms); }
   function playVideo(src, poster, duration, complete) {
-    var video = document.createElement('video'), finished = false;
+    var video = media, finished = false, run;
     var lastTime = -1, stalled = 0;
     function finish(error) {
-      if (finished || screen.firstChild !== video) return;
+      if (finished || screen.firstChild !== video || run !== mediaRun) return;
       finished = true;
+      resumeSound = null;
+      enableSound.hidden = true;
       clearTimeout(timer);
       video.onended = video.onerror = video.onplaying = null;
       complete(error);
     }
     function watch() {
-      if (finished || video !== screen.firstChild) return;
+      if (finished || video !== screen.firstChild || run !== mediaRun) return;
       stalled = video.currentTime === lastTime ? stalled + 1 : 0;
       lastTime = video.currentTime;
       if (openingActive && stalled === 4) message('Carregando o vídeo de segurança…');
@@ -139,21 +154,50 @@
       if (video.ended || (duration > 0 && lastTime > duration + 2)) return finish(false);
       timer = setTimeout(watch, 1000);
     }
-    video.muted = true;
-    video.autoplay = true;
+    // Reutiliza o elemento para manter a permissão de áudio entre os vídeos.
+    show(video);
+    run = mediaRun;
+    video.muted = false;
+    video.defaultMuted = false;
+    video.volume = 1;
+    video.autoplay = false;
     video.preload = 'auto';
     video.playsInline = true;
-    video.setAttribute('muted','');
+    video.removeAttribute('muted');
     video.setAttribute('playsinline','');
-    if (poster) video.poster = poster;
+    video.poster = poster || '';
     video.onplaying = function () { message(''); };
     video.onended = function () { finish(false); };
     video.onerror = function () { finish(true); };
-    show(video);
     video.src = src;
     timer = setTimeout(watch, 1000);
-    try { var attempt = video.play(); if(attempt && attempt.catch) attempt.catch(function(error){finish(error || true);}); }
-    catch (e) { finish(true); }
+    function active() { return !finished && run === mediaRun && screen.firstChild === video; }
+    function promptSound() {
+      enableSound.hidden = false;
+      enableSound.focus();
+    }
+    function play(withSound) {
+      if (!active()) return;
+      video.muted = !withSound;
+      function blocked(error) {
+        if (!active()) return;
+        if (withSound && error && error.name === 'NotAllowedError') {
+          promptSound();
+          play(false);
+        } else {
+          finish(error || true);
+        }
+      }
+      try {
+        var attempt = video.play();
+        if (attempt && attempt.then) attempt.then(function () {
+          if (active() && withSound) enableSound.hidden = true;
+        }, blocked);
+        else if (withSound) enableSound.hidden = true;
+      } catch (error) { blocked(error); }
+    }
+    resumeSound = function () { play(true); };
+    play(true);
   }
   function playOpening() {
     openingActive = true;
