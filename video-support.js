@@ -526,6 +526,71 @@ window.seseExportQualityMp4 = async ({ openingFile, list, renderPage, say, done,
     previous.disabled = currentPage <= 0;
     next.disabled = currentPage >= pages.length - 1;
   }
+  const bulk = document.createElement('button');
+  bulk.type = 'button';
+  bulk.textContent = 'Excluir várias páginas';
+  bulk.style.cssText = 'grid-column:1/-1;background:#84232c;font-size:14px';
+  nav.insertBefore(bulk, nav.querySelector('.tv-live-link'));
+  bulk.onclick = () => {
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('aria-label', 'Excluir várias páginas');
+    dialog.style.cssText = 'width:min(540px,90vw);border:0;border-radius:12px;background:#152131;color:white';
+    dialog.innerHTML = '<h2>Excluir várias páginas</h2><div style="overflow:auto;max-height:52vh"></div><p role="status"></p><button type="button">Cancelar</button> <button type="button" disabled>Excluir selecionadas</button>';
+    const [cancel, apply] = dialog.querySelectorAll('button');
+    const chosen = new Set();
+    const rows = dialog.querySelector('div');
+    const status = dialog.querySelector('p');
+    let reviewing = false;
+    const snapshot = pages.slice();
+    for (const [index, page] of snapshot.entries()) {
+      const row = document.createElement('label');
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      row.append(check, ' Página ' + (index + 1) + ' · ' + (page.title || 'Sem título'));
+      rows.append(row);
+      check.onchange = () => {
+        if (check.checked) chosen.add(page);
+        else chosen.delete(page);
+        const valid = snapshot.some(item => !chosen.has(item) && item.hidden !== true);
+        status.textContent = valid ? 'Selecionadas: ' + chosen.size : 'Mantenha pelo menos uma página visível.';
+        apply.disabled = !chosen.size || !valid;
+      };
+    }
+    cancel.onclick = () => dialog.close();
+    apply.onclick = () => {
+      if (!reviewing) {
+        reviewing = true;
+        for (const row of rows.children) {
+          row.hidden = !row.firstChild.checked;
+          if (row.hidden) row.style.display = 'none';
+          row.firstChild.disabled = true;
+        }
+        rows.scrollTop = 0;
+        status.textContent = 'Deseja apagar as páginas marcadas acima?';
+        apply.textContent = 'Confirmar exclusão (' + chosen.size + ')';
+        cancel.focus();
+        return;
+      }
+      if (pages.length !== snapshot.length || pages.some((page,i) => page !== snapshot[i]) || !pages.some(page => !chosen.has(page) && page.hidden !== true)) {
+        status.textContent = 'A apresentação mudou. Cancele e selecione as páginas novamente.';
+        apply.disabled = true;
+        return;
+      }
+      const change = projectHistoryBegin('excluir páginas selecionadas');
+      const active = pages[currentPage];
+      const position = pages.slice(0,currentPage).filter(page => !chosen.has(page)).length;
+      pages = pages.filter(page => !chosen.has(page));
+      currentPage = chosen.has(active) ? Math.min(position,pages.length-1) : pages.indexOf(active);
+      projectHistoryCommit(change);
+      dialog.close();
+      syncFormFromPage();
+      autoSaveProject();
+      if (typeof scheduleCloudSave === 'function') scheduleCloudSave();
+    };
+    dialog.onclose = () => { dialog.remove(); bulk.focus(); };
+    document.body.append(dialog);
+    dialog.showModal();
+  };
   const deletePageButton = document.getElementById('deletePageBtn');
   deletePageButton.addEventListener('click', event => {
     if (pages.length <= 1) return;
