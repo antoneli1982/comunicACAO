@@ -458,7 +458,7 @@ window.seseExportQualityMp4 = async ({ openingFile, list, renderPage, say, done,
   nav.innerHTML = `
     <button type="button" class="tv-export" title="Apresentação completa em MP4"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>Impressão para as TVs</button>
     <button type="button" class="nav-previous" aria-label="Página anterior" title="Página anterior">←</button>
-    <select aria-label="Escolher página" title="Escolher página"></select>
+    <button type="button" class="page-picker" aria-expanded="false" title="Escolher página ou marcar para excluir"></button>
     <button type="button" class="nav-next" aria-label="Próxima página" title="Próxima página">→</button>
     <button type="button" class="new-page">+ Nova página</button>
     <button type="button" class="delete-current" aria-label="Excluir página atual">Excluir página</button>`;
@@ -468,19 +468,19 @@ window.seseExportQualityMp4 = async ({ openingFile, list, renderPage, say, done,
       display:grid;grid-template-columns:repeat(19,minmax(0,1fr));align-items:stretch;
       container-type:inline-size;width:100%;box-sizing:border-box;gap:8px;flex:none;margin:0 0 8px;
     }
-    #editorPageNav button,#editorPageNav select{width:100%;min-width:0;box-sizing:border-box;min-height:40px;margin:0}
+    #editorPageNav button,#editorPageNav .page-picker{width:100%;min-width:0;box-sizing:border-box;min-height:40px;margin:0}
     #editorPageNav button{padding:0;border-radius:8px;background:#145ee4;color:white;font-size:22px}
     #editorPageNav .tv-export{grid-column:span 4;display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 8px;background:#000;color:#fff;font-size:14px}
     #editorPageNav .new-page{grid-column:span 3;padding:4px 8px;background:#14743a;color:#fff;font-size:14px}
     #editorPageNav .delete-current{grid-column:span 3;padding:4px 8px;background:#af2029;font-size:14px}
-    #editorPageNav select{grid-column:span 7;padding:0 8px;font:inherit}
+    #editorPageNav .page-picker{grid-column:span 7;padding:0 8px;font:inherit;background:#111b26;color:white}
     #editorPageNav button:disabled{opacity:.4;cursor:default}
     @container (max-width:850px){
       #editorPageNav .tv-export{grid-column:1 / 9;grid-row:1}
       #editorPageNav .new-page{grid-column:9 / 14;grid-row:1}
       #editorPageNav .delete-current{grid-column:14 / -1;grid-row:1}
       #editorPageNav .nav-previous{grid-column:1 / 3;grid-row:2}
-      #editorPageNav select{grid-column:3 / 18;grid-row:2}
+      #editorPageNav .page-picker{grid-column:3 / 18;grid-row:2}
       #editorPageNav .nav-next{grid-column:18 / -1;grid-row:2}
     }
     body.tv-mode #editorPageNav{display:none}
@@ -509,88 +509,67 @@ window.seseExportQualityMp4 = async ({ openingFile, list, renderPage, say, done,
   const previous = nav.querySelector('.nav-previous');
   const next = nav.querySelector('.nav-next');
   const remove = nav.querySelector('.delete-current');
-  const select = nav.querySelector('select');
-  function refresh() {
-    pages.forEach((page, index) => {
-      const label = 'Página ' + (index + 1) + ' de ' + pages.length + ' · ' + (page.title || 'Sem título');
-      let option = select.options[index];
-      if (!option) {
-        option = new Option('', String(index));
-        select.add(option);
-      }
-      if (option.text !== label) option.text = label;
-    });
-    select.length = pages.length;
-    select.selectedIndex = currentPage;
-    remove.disabled = pages.length <= 1;
-    previous.disabled = currentPage <= 0;
-    next.disabled = currentPage >= pages.length - 1;
+  const picker = nav.querySelector('.page-picker');
+  const panel = document.createElement('div');
+  panel.id = 'editorPageChoices';
+  panel.hidden = true;
+  panel.style.cssText = 'grid-column:1/-1;grid-row:3;max-height:42vh;overflow:auto;background:#111b26;border-radius:8px';
+  nav.append(panel);
+  picker.setAttribute('aria-controls',panel.id);
+  const chosen = new Set();
+  function togglePanel(open) {
+    panel.hidden = !open;
+    picker.setAttribute('aria-expanded',String(open));
   }
-  const bulk = document.createElement('button');
-  bulk.type = 'button';
-  bulk.textContent = 'Excluir várias páginas';
-  bulk.style.cssText = 'grid-column:1/-1;background:#84232c;font-size:14px';
-  nav.insertBefore(bulk, nav.querySelector('.tv-live-link'));
-  bulk.onclick = () => {
-    const dialog = document.createElement('dialog');
-    dialog.setAttribute('aria-label', 'Excluir várias páginas');
-    dialog.style.cssText = 'width:min(540px,90vw);border:0;border-radius:12px;background:#152131;color:white';
-    dialog.innerHTML = '<h2>Excluir várias páginas</h2><div style="overflow:auto;max-height:52vh"></div><p role="status"></p><button type="button">Cancelar</button> <button type="button" disabled>Excluir selecionadas</button>';
-    const [cancel, apply] = dialog.querySelectorAll('button');
-    const chosen = new Set();
-    const rows = dialog.querySelector('div');
-    const status = dialog.querySelector('p');
-    let reviewing = false;
-    const snapshot = pages.slice();
-    for (const [index, page] of snapshot.entries()) {
-      const row = document.createElement('label');
+  picker.onclick = () => {
+    togglePanel(panel.hidden);
+    if (!panel.hidden) panel.querySelector('[aria-current="page"]')?.scrollIntoView({block:'nearest'});
+  };
+  document.addEventListener('click', event => {
+    if (!nav.contains(event.target)) togglePanel(false);
+  });
+  panel.onkeydown = event => {
+    if (event.key === 'Escape') { togglePanel(false); picker.focus(); }
+  };
+  function updateDelete() {
+    remove.textContent = chosen.size ? 'Excluir marcadas (' + chosen.size + ')' : 'Excluir página';
+    remove.setAttribute('aria-label',chosen.size ? remove.textContent : 'Excluir página atual');
+    remove.disabled = pages.length <= 1;
+  }
+  function refresh() {
+    for (const page of chosen) if (!pages.includes(page)) chosen.delete(page);
+    const label = (page,i) => 'Página ' + (i+1) + ' de ' + pages.length + ' · ' + (page.title || 'Sem título');
+    picker.textContent = label(pages[currentPage],currentPage) + ' ▾';
+    panel.replaceChildren();
+    pages.forEach((page,i) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:0 8px';
       const check = document.createElement('input');
       check.type = 'checkbox';
-      row.append(check, ' Página ' + (index + 1) + ' · ' + (page.title || 'Sem título'));
-      rows.append(row);
+      check.checked = chosen.has(page);
+      check.setAttribute('aria-label','Marcar para excluir: ' + label(page,i));
       check.onchange = () => {
-        if (check.checked) chosen.add(page);
-        else chosen.delete(page);
-        const valid = snapshot.some(item => !chosen.has(item) && item.hidden !== true);
-        status.textContent = valid ? 'Selecionadas: ' + chosen.size : 'Mantenha pelo menos uma página visível.';
-        apply.disabled = !chosen.size || !valid;
+        if (check.checked) chosen.add(page); else chosen.delete(page);
+        updateDelete();
       };
-    }
-    cancel.onclick = () => dialog.close();
-    apply.onclick = () => {
-      if (!reviewing) {
-        reviewing = true;
-        for (const row of rows.children) {
-          row.hidden = !row.firstChild.checked;
-          if (row.hidden) row.style.display = 'none';
-          row.firstChild.disabled = true;
-        }
-        rows.scrollTop = 0;
-        status.textContent = 'Deseja apagar as páginas marcadas acima?';
-        apply.textContent = 'Confirmar exclusão (' + chosen.size + ')';
-        cancel.focus();
-        return;
-      }
-      if (pages.length !== snapshot.length || pages.some((page,i) => page !== snapshot[i]) || !pages.some(page => !chosen.has(page) && page.hidden !== true)) {
-        status.textContent = 'A apresentação mudou. Cancele e selecione as páginas novamente.';
-        apply.disabled = true;
-        return;
-      }
-      const change = projectHistoryBegin('excluir páginas selecionadas');
-      const active = pages[currentPage];
-      const position = pages.slice(0,currentPage).filter(page => !chosen.has(page)).length;
-      pages = pages.filter(page => !chosen.has(page));
-      currentPage = chosen.has(active) ? Math.min(position,pages.length-1) : pages.indexOf(active);
-      projectHistoryCommit(change);
-      dialog.close();
-      syncFormFromPage();
-      autoSaveProject();
-      if (typeof scheduleCloudSave === 'function') scheduleCloudSave();
-    };
-    dialog.onclose = () => { dialog.remove(); bulk.focus(); };
-    document.body.append(dialog);
-    dialog.showModal();
-  };
+      const title = document.createElement('button');
+      title.type = 'button';
+      title.textContent = label(page,i);
+      title.style.cssText = 'text-align:left;font-size:13px;padding:6px;background:transparent';
+      if (i === currentPage) { title.setAttribute('aria-current','page'); row.style.background = '#164c89'; }
+      title.onclick = () => {
+        const index = pages.indexOf(page);
+        if (index >= 0) goToPresentationPage(index);
+        togglePanel(false);
+        picker.focus();
+      };
+      row.append(check,title);
+      panel.append(row);
+    });
+    updateDelete();
+    previous.disabled = currentPage <= 0;
+    next.disabled = currentPage >= pages.length-1;
+  }
   const deletePageButton = document.getElementById('deletePageBtn');
   deletePageButton.addEventListener('click', event => {
     if (pages.length <= 1) return;
@@ -600,10 +579,29 @@ window.seseExportQualityMp4 = async ({ openingFile, list, renderPage, say, done,
       event.stopImmediatePropagation();
     }
   }, true);
-  remove.addEventListener('click', () => deletePageButton.click());
+  remove.onclick = () => {
+    if (!chosen.size) { deletePageButton.click(); return; }
+    const marked = pages.filter(page => chosen.has(page));
+    if (!marked.length) { refresh(); return; }
+    const kept = pages.filter(page => !chosen.has(page));
+    if (!kept.some(page => page.hidden !== true)) { alert('Mantenha pelo menos uma página visível.'); return; }
+    const numbers = marked.map(page => pages.indexOf(page)+1).join(', ');
+    if (!confirm('Excluir as páginas ' + numbers + '?')) return;
+    const active = pages[currentPage];
+    const position = pages.slice(0,currentPage).filter(page => !chosen.has(page)).length;
+    const change = projectHistoryBegin('excluir páginas marcadas');
+    pages = kept;
+    currentPage = chosen.has(active) ? Math.min(position,kept.length-1) : kept.indexOf(active);
+    chosen.clear();
+    projectHistoryCommit(change);
+    togglePanel(false);
+    syncFormFromPage();
+    autoSaveProject();
+    if (typeof scheduleCloudSave === 'function') scheduleCloudSave();
+  };
   previous.addEventListener('click', () => goToPresentationPage(currentPage - 1));
   next.addEventListener('click', () => goToPresentationPage(currentPage + 1));
-  select.addEventListener('change', () => goToPresentationPage(select.selectedIndex));
+
   new MutationObserver(refresh).observe(list, {childList:true});
   refresh();
 })();
